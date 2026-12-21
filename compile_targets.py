@@ -26,6 +26,8 @@ if __name__ == '__main__':
     uenv.getPlatform()
     conffile = uenv.getUserConfigFilenames()[0]
     userspace = None
+    userhome = None
+    conf = None
     if os.path.isfile(conffile):
         with open(conffile, 'r') as f:
             conf = json.load(f)
@@ -48,46 +50,60 @@ if __name__ == '__main__':
         at.compressAllTargets(args.file, dest, 1)
         exit(0)
 
+    systemspace = os.path.join(systemhome, mesh)
+    userspace = None
+    userspace_con = None
+    if userhome is not None:
+        userspace = os.path.join(userhome, "target", mesh)
+        userspace_con = os.path.join(userhome, "contarget", mesh)
+
     space = None
-    if args.u:
+    if getattr(args, "u", False):
         if userspace is None:
             print ("No user space found")
             exit (2)
-        space = userspace
+        space = [userspace, userspace_con]
     if args.s:
-        space = systemspace
+        space = [systemspace]
 
     if args.base:
+        if conf is None:
+            print ("No user config found, cannot resolve base " + args.base)
+            print ("Aborted.")
+            exit (20)
         test = os.path.join(conf["path_home"], "data", "base", args.base)
         if not os.path.isdir(test):
             print (args.base + " demands a directory called " + test)
             print ("Directory does not exist, Aborted.")
             exit (20)
         mesh = args.base
+        if userhome is not None:
+            userspace = os.path.join(userhome, "target", mesh)
+            userspace_con = os.path.join(userhome, "contarget", mesh)
 
-    userspace = os.path.join(userhome, "target", mesh)
-    userspace_con = os.path.join(userhome, "contarget", mesh)
-
-    systemspace = os.path.join(systemhome, mesh)
     print (userspace, systemspace)
     # no decision, ask user
     #
     if space is None:
-        print("[1] User   space: " + userspace)
-        print("              + : " + userspace_con)
-        print("\n[2] System space: " + systemspace)
+        if userspace is None:
+            print ("No user space found, using system space: " + systemspace)
+            space = [systemspace]
+        else:
+            print("[1] User   space: " + userspace)
+            print("              + : " + userspace_con)
+            print("\n[2] System space: " + systemspace)
 
-        okay = False
-        while not okay:
-            line = input('\nEnter 1, 2 or a to abort: ')
-            if line == "a":
-                exit (0)
-            if line == "1":
-                space = [userspace, userspace_con]
-                okay = True
-            if line == "2":
-                space = [systemspace]
-                okay = True
+            okay = False
+            while not okay:
+                line = input('\nEnter 1, 2 or a to abort: ')
+                if line == "a":
+                    exit (0)
+                if line == "1":
+                    space = [userspace, userspace_con]
+                    okay = True
+                if line == "2":
+                    space = [systemspace]
+                    okay = True
 
     for elem in space:
         print ("Compile targets in: " + elem)
