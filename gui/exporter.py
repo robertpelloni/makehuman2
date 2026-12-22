@@ -57,6 +57,7 @@ class ExportLeftPanel(QVBoxLayout):
         self.values = self.glob.guiPresets["Exporter"]
         etype = self.values.export_type
         super().__init__()
+        self._base_tips = {}
         self.scale_items = [
             [ 0.1, "Meter"],
             [ 1.0, "Decimeter"],
@@ -127,7 +128,10 @@ class ExportLeftPanel(QVBoxLayout):
         if self.bvh and self.bvh.frameCount > 1:
             self.frameSlider = SimpleSlider("Frame number: ", 0, self.bvh.frameCount-1, self.frameChanged, minwidth=250)
             self.frameSlider.setSliderValue(self.bvh.currentFrame)
-            self.frameSlider.setEnabled(self.values.inpose)
+            self.frameSlider.setToolTip("Scrub through animation frames")
+            self.setEnabledWithHint("frameslider", self.frameSlider,
+                self.values.inpose,
+                "turn on 'character posed' to scrub animation frames")
             self.addWidget(self.frameSlider)
 
         self.hverts= QCheckBox("save hidden vertices")
@@ -196,6 +200,23 @@ class ExportLeftPanel(QVBoxLayout):
     def frameChanged(self, value):
         self.setFrame(int(value))
 
+    def setEnabledWithHint(self, name, control, enabled, reason):
+        """
+        NOTE (was TODO): keep one single export surface — options that do not
+        apply stay visible but disabled (setEnabled, never hidden), and the
+        tooltip then says why the control is off and how to enable it.
+        Base tooltip text lives only at control creation; it is snapshotted
+        here once so re-enabling restores the original text.
+        """
+        if name not in self._base_tips:
+            self._base_tips[name] = control.toolTip()
+        control.setEnabled(enabled)
+        if enabled:
+            control.setToolTip(self._base_tips[name])
+        else:
+            control.setToolTip(self._base_tips[name]
+                + "<br><br><i>Currently unavailable: " + reason + "</i>")
+
     def setExportType(self, etype):
         common = "MakeHuman works with unit decimeter. "
         expAttrib = {
@@ -231,6 +252,11 @@ class ExportLeftPanel(QVBoxLayout):
         #
         attr = expAttrib[etype]
 
+        def notFor(key):
+            supported = sorted(e for e, a in expAttrib.items() if a[key])
+            return ("not offered for " + etype
+                + " (available for: " + ", ".join(supported) + ")")
+
         if self.values.export_type != etype:
             self.values.export_type = etype
             self.values.scale_index = attr["num"]
@@ -249,38 +275,53 @@ class ExportLeftPanel(QVBoxLayout):
         self.newfoldername()
 
         self.binsave.setChecked(self.values.binmode)
-        self.binsave.setEnabled(attr["binset"])
+        self.setEnabledWithHint("binsave", self.binsave, attr["binset"],
+            notFor("binset") + " — this format fixes binary/ASCII itself")
 
         self.binimg.setChecked(self.values.imgmode)
-        self.binimg.setEnabled(attr["imgset"])
+        self.setEnabledWithHint("binimg", self.binimg, attr["imgset"],
+            notFor("imgset"))
         #
         self.hverts.setChecked(self.values.savehiddenverts)
-        self.hverts.setEnabled(attr["hiddenset"])
+        self.setEnabledWithHint("hverts", self.hverts, attr["hiddenset"],
+            notFor("hiddenset"))
 
         self.helperw.setChecked(self.values.helper)
-        self.helperw.setEnabled(attr["helpset"])
+        self.setEnabledWithHint("helperw", self.helperw, attr["helpset"],
+            notFor("helpset"))
 
         self.norm.setChecked(self.values.normals)
-        self.norm.setEnabled(attr["normset"])
+        self.setEnabledWithHint("norm", self.norm, attr["normset"],
+            notFor("normset"))
 
         # in case of no props
         if len(self.glob.custom_props_list) == 0:
             self.props_toggle.setChecked(False)
-            self.props_toggle.setEnabled(False)
+            self.setEnabledWithHint("props_toggle", self.props_toggle, False,
+                "no custom props in the scene — add props to enable this option")
         else:
             self.props_toggle.setChecked(self.values.save_props)
-            self.props_toggle.setEnabled(attr["customset"])
+            self.setEnabledWithHint("props_toggle", self.props_toggle,
+                attr["customset"], notFor("customset"))
 
         if self.bc.bvh is None or self.bc.skeleton is None:
             self.anim.setChecked(False)
-            self.anim.setEnabled(False)
+            self.setEnabledWithHint("anim", self.anim, False,
+                "no skeleton or animation loaded — load a skeleton and a BVH animation to enable this option")
             self.values.animation = False
         else:
             self.anim.setChecked(self.values.animation)
-            self.anim.setEnabled(attr["animset"])
+            self.setEnabledWithHint("anim", self.anim, attr["animset"],
+                notFor("animset"))
 
         self.posed.setChecked(self.values.inpose)
-        self.posed.setEnabled(attr["poseset"])
+        self.setEnabledWithHint("posed", self.posed, attr["poseset"],
+            notFor("poseset"))
+
+        if hasattr(self, "frameSlider"):
+            self.setEnabledWithHint("frameslider", self.frameSlider,
+                self.values.inpose,
+                "turn on 'character posed' to scrub animation frames")
 
         self.scalebox.setCurrentIndex(self.values.scale_index)
         self.scalebox.setToolTip(attr["tip"])
@@ -313,7 +354,8 @@ class ExportLeftPanel(QVBoxLayout):
         self.setAnimMode(param)
         self.values.inpose = param
         if hasattr(self, "frameSlider"):
-            self.frameSlider.setEnabled(param)
+            self.setEnabledWithHint("frameslider", self.frameSlider, param,
+                "turn on 'character posed' to scrub animation frames")
 
     def changeHelper(self, param):
         self.values.helper = param

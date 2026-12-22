@@ -22,6 +22,7 @@ through. If you need these vertices, enable this parameter.</li>
 <li>Save animation. Some of the formats allow skeletons, skinning and animation.
 You need to load skeleton and an animation before. Pose corrections will be merged.</li>
 <li>Save helpers. A feature to export the clothes helper. Rarely needed.</li>
+<li>Save custom studio props. Include custom scene props and room layout assets in your final 3D file export.</li>
 <li>Save normals. Some formats demand or have the possibility of reading normals. Technically they can also be calculated from the mesh itself.</li>
 </ul>
 <h3>Exporting</h3>
