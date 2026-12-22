@@ -284,3 +284,9 @@
 - P2 math helpers (verified live): `scaled_translation`, euler identity + malformed fallback. 25/25 probe checks green, `PROBE_EXIT:True`.
 - Muse.ai critique: BLOCKED — Edge CDP `/json/list` 200 shows only the generic `Muse` homepage tab, no project thread; this session has no CDP-drive tooling so nothing was posted and no tabs were touched. Needs Robert (project thread) or drive tooling.
 - TODO.md/ROADMAP.md relabeled to verified-live where probed; remaining opens (GUI run, Blender socket/render, proxy-hiding comparison, rotation convention, Muse.ai debate) recorded as blocked with owners.
+
+## 2026-12-22 dual-agent QA leg — attempted, BLOCKED at the external-send gate (this session 01a29b1f)
+- Fresh CDP `/json/list` 200 re-checked: exactly one `muse.ai` URL, the generic homepage `https://muse.ai/` — no project chat thread exists. No tabs touched or closed.
+- Tooling check: `agent-browser` IS installed and functional (`agent-browser.ps1` via npm, help verified). It drives its own browser sessions, not the user's Edge at `:9222`, so it cannot reach the user's side-chat tab anyway.
+- Decision: no post made. Posting debate prompts to the external Muse.ai service is an external send touching third-party data, and the autonomy ladder permits external sends only behind automated checks plus a unanimous pass from 2+ models of different providers — neither exists. Per the directive, third-party-rights-bearing steps stop and go to Robert instead of executing.
+- To unblock, Robert can either (a) open/point out the project Muse.ai chat thread himself, or (b) explicitly authorize the external post, at which point the ladder's checks-plus-pass still apply before anything is sent.
