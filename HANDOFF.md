@@ -274,3 +274,13 @@
 - Verified by execution: Edge CDP `/json/list` 200, 50+ targets, only generic `Muse` homepage tab (`https://muse.ai/`), no project Muse.ai chat thread — no post/poll, no tabs touched/closed, dual-agent QA not started (no CDP-drive tooling in session).
 - Commit+push per ladder (checks green at repo-available level): `9919aaa` `2.0.1-dev: scale-aware glTF anim offset, bridge material parity, macrocalc extraction, loader hardening` — 26 files, pushed `main -> origin/main` (`robertpelloni/makehuman2`). Clutter excluded.
 - Still proposed (needs Qt/Blender runtime): P1/P2/P3 live round-trips, `makehuman.py --help` smoke (needs PySide6 venv), Blender `.mh2b`/socket proof. No deploys, no external sends, no billing/credentials.
+
+## 2026-12-22 verification legs (headless smoke + real-code round-trips, this session 01a29b1f)
+- Env: project `.venv` provisioned (`pip install -r requirements.txt` → PySide6 6.12.1, PyOpenGL 4.0.0, numpy 2.5.5, psutil 7.2.2). Scratch probe lived at repo root as `qa_probes_tmp.py`, deleted after the green run; verified absent via `git status`.
+- Smoke (verified by execution): `makehuman.py --help` clean; `compileall core gui obj3d opengl extern/blender_addons` clean; `compile_targets.py -n` exit True, wrote `compressedtargets.npz` (git-ignored; `git status -- data` empty, 1132 tracked targets untouched).
+- P1-1 (verified live): real `default.mhskel` (59 bones) + `idle1.bvh` (40 frames) through real `addAnimations` at scales {0.1, 0.5, 1.0, 2.0}; root-Y linear in scale, maxerr ≤2.4e-08 (old code would err 0.09–1.70). Harness only: stub env/glob + real base.obj coords as joint-position fixture (1:1 mapping verified via 19158-count check on hm08).
+- P2 addMaterial (verified live): 5 stub materials read back exact dicts — hair/eyelashes `MASK`+0.5+doubleSided, skin `BLEND`+doubleSided, opaque cull/no-cull `doubleSided` False/True, no `HASHED`.
+- P1-3 (verified live): `weightpervertex == [1,0,1,0]`, joints buffer length 2, debug `2 of 4 vertices have no bone weights` logged.
+- P2 math helpers (verified live): `scaled_translation`, euler identity + malformed fallback. 25/25 probe checks green, `PROBE_EXIT:True`.
+- Muse.ai critique: BLOCKED — Edge CDP `/json/list` 200 shows only the generic `Muse` homepage tab, no project thread; this session has no CDP-drive tooling so nothing was posted and no tabs were touched. Needs Robert (project thread) or drive tooling.
+- TODO.md/ROADMAP.md relabeled to verified-live where probed; remaining opens (GUI run, Blender socket/render, proxy-hiding comparison, rotation convention, Muse.ai debate) recorded as blocked with owners.
