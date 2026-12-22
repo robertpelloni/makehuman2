@@ -423,12 +423,17 @@ class object3d:
                 faceverts[i] = mapping[faceverts[i]]
 
             overflow = self.shortenOverflow(mapping)
-            if overflow is not None:
+            # shortenOverflow returns a zero-size array (not None) when no
+            # overflow pair survives the mapping -- .min() has no identity
+            # on it, so only resize when pairs actually remain. An empty
+            # result means no doubled verts survived: emit empty, never the
+            # raw unmapped self.overflow.
+            if overflow is not None and len(overflow) > 0:
                 mx = int(overflow.min(axis=0)[1])
                 coord = np.resize(coord, mx * 3)
                 norm = np.resize(norm, mx * 3)
             else:
-                overflow   =   self.overflow
+                overflow = []
         else:
             coord = np.resize(np.copy(self.gl_coord), mx * 3)
             norm  = np.resize(np.copy(self.gl_norm), mx * 3)
