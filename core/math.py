@@ -286,8 +286,10 @@ def euler_degrees_to_quaternion(rotation):
     core/export_gltf.py so both live in one tested place. Malformed input
     falls back to the identity quaternion instead of failing the export.
 
-    NOTE: the half-angle combination below is carried over as-is; which euler
-    convention it implements still needs a rotation round-trip check.
+    NOTE: the half-angle combination below implements extrinsic XYZ
+    (R = Rz*Ry*Rx), matching eulerMatrix(x, y, z, "xyz"); verified live
+    2026-12-22 by quaternion round-trip against an independent Rz@Ry@Rx
+    oracle (identity, 90-degree single axes, and combined angles).
 
     :param rotation: iterable of 3 floats (degrees)
     """
@@ -298,7 +300,7 @@ def euler_degrees_to_quaternion(rotation):
 
         qx = sx * cy * cz - cx * sy * sz
         qy = cx * sy * cz + sx * cy * sz
-        qz = cx * cy * sz - sx * cy * sz
+        qz = cx * cy * sz - sx * sy * cz
         qw = cx * cy * cz + sx * sy * sz
 
         return [float(qx), float(qy), float(qz), float(qw)]
