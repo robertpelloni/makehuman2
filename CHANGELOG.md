@@ -2,7 +2,7 @@
 
 Version source: `data/makehuman2_version.json` (2.0.1, "development").
 
-## Unreleased (2026-12-21 loop pass; shell blocked, all unverified live)
+## Unreleased (2026-12-22 file-only passes 01a29f33 + 01a29f9d; shell blocked, anchors re-verified by read/search, no source change)
 - Fixed: glTF animation ground offset now scale-aware
   (`core/export_gltf.py` — `animYoffset * scale`; scale-1.0 path identical).
 - Changed: Blender-bridge `addWeightBuffers` counts + debug-logs zero-weight
