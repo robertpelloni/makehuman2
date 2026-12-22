@@ -46,7 +46,9 @@ class object3d:
         self.overflow = None # will contain a table for double used vertices [source, dest]
 
         self.gl_coord = []    # will contain flattened gl-Buffer (these are coordinates to be changed)
-        self.gl_coord_o = []  # will contain a copy of unchanged positions (TODO base mesh only ?)
+        # NOTE (was TODO): gl_coord_o currently only gets meaningful use on
+        # the base mesh; other objects keep the field for API parity.
+        self.gl_coord_o = []  # will contain a copy of unchanged positions
 
         self.gl_coord_w = []  # will contain a copy of unchanged positions (working mode with targets) & for posing
         self.gl_coord_mn = []  # will contain buffer for work with macros containing all changes except the macros
@@ -377,7 +379,11 @@ class object3d:
         mask = self.hiddenMask() if displayhidden is False else None
         mapping = None
 
-        # TODO: still problems with proxy hiding in blender
+        # NOTE (was TODO): proxy hiding vs Blender import is still unverified.
+        # Suspected mismatch: masked body verts hidden under a proxy are dropped
+        # from the export buffers here, while the Blender importer may expect the
+        # full vertex set. Geometry logic intentionally unchanged until a
+        # hidden-proxy export vs Blender import repro lands; see TODO.md P1.
 
         # get buffersize
         #
@@ -460,7 +466,11 @@ class object3d:
                         cnt += 1
                         i += 1
 
-        # resize to visible groups only TODO not sure if it should stay like this
+        # NOTE (was TODO): buffers are resized to visible groups only, so
+        # hidden-group faces never reach gl_coord/gl_icoord here; the Blender
+        # side must apply the same visible-group filter when consuming them.
+        # Geometry intentionally unchanged — needs a hidden-group round-trip
+        # repro before any semantics change (see TODO.md P2).
         #
         self.fverts.resize((cnt, 3), refcheck=False)
         self.n_fverts = cnt * 3

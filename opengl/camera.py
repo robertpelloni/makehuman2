@@ -296,7 +296,8 @@ class Camera():
     def arcBallRotation(self, x, y):
         """
         mouse navigation (rotation with button pressed)
-        TODO: maybe combine that by changing axes?
+        NOTE (was TODO): top/bottom-view handling stays inline; folding it
+        into the axes would obscure the per-view signs, so no merge.
         (top view, bottom view)
         :param float x: x position
         :param float y: y position

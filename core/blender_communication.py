@@ -226,10 +226,12 @@ class blendCom:
         self.json["textures"].append({"sampler": 0, "source": image})
         return ({ "index": self.texture_cnt, "strength": strength })
 
-    def addMaterial(self, material):
+    def addMaterial(self, material, assettype=None):
         """
         :param material:  material from opengl.material
-        TODO: alphaMode, alphaCutoff, doubleSided
+        :param assettype: type of asset, identical with name of folder
+                          (e.g. "hair", "eyelashes", "skin"); selects the
+                          cutout path for transparent materials
         """
         self.material_cnt += 1
         name = material.name if  material.name is not None else "generic"
@@ -270,9 +272,24 @@ class blendCom:
             return(-1)
 
         mat = {"name": self.nodeName(name), "pbrMetallicRoughness": pbr}
-        if hasattr(material, "diffuseTexture") and material.transparent:
-            mat["alphaMode"] = "HASHED" # is not a gltfMode !
-            mat["doubleSided"] =  material.backfaceCull
+
+        # Transparency parity with the glTF exporter (valid glTF alphaModes
+        # only: "HASHED" was never valid). Opaque materials carry doubleSided
+        # mirroring export_gltf.
+        # NOTE: glTF doubleSided is the negation of backfaceCull — the GL
+        # renderer enables GL_CULL_FACE when backfaceCull is true
+        # (opengl/buffers.py), i.e. single-sided, while glTF
+        # doubleSided=true disables culling. A Blender render round-trip
+        # is still the live proof (see TODO.md P2).
+        if hasattr(material, "diffuseTexture") and getattr(material, "transparent", False):
+            if assettype == "eyelashes" or assettype == "hair":
+                mat["alphaMode"] = "MASK"
+                mat["alphaCutoff"] = 0.5
+            else:
+                mat["alphaMode"] = "BLEND"
+            mat["doubleSided"] = True
+        else:
+            mat["doubleSided"] = not getattr(material, "backfaceCull", False)
 
         if norm is not None:
             mat["normalTexture"] = norm
@@ -308,7 +325,10 @@ class blendCom:
         lsize = 0
 
         vertex = {}
-        # TODO: how to deal with empty weights
+        # Vertices with no weight entry keep a zero count in weightpervertex
+        # (no silent fallback bone is assigned: inventing a root-bone weight
+        # here would corrupt skinning). The count is reported below so the
+        # case is visible instead of silent.
 
         if mapping is None:
             for bone, t in bweights.items():
@@ -341,6 +361,7 @@ class blendCom:
         weights = np.zeros(lsize, dtype=np.float32)
 
         i = 0
+        unweighted = 0
         for j in range(0, wpvlen):
             cnt = 0
             if j in vertex:
@@ -349,7 +370,11 @@ class blendCom:
                     weights[i] = w
                     i += 1
                     cnt += 1
+            else:
+                unweighted += 1
             weightpervertex[j] = cnt
+        if unweighted:
+            self.debug("addWeightBuffers: %d of %d vertices have no bone weights (weight count 0)" % (unweighted, wpvlen))
 
         bufwpv    = self.addBufferView(self.WPV_BUFFER, weightpervertex.tobytes())
         bufjoint  = self.addBufferView(self.JOINT_BUFFER, joints.tobytes())
@@ -549,7 +574,7 @@ class blendCom:
         childnum = 1
 
         for elem in baseclass.attachedAssets[start:]:
-            mat =  self.addMaterial(elem.obj.material)
+            mat =  self.addMaterial(elem.obj.material, elem.type)
             if mat == -1:
                 return (False)
             if baseweights is not None:

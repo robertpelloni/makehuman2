@@ -3,37 +3,25 @@
     Author: black-punkduck
 
     Classes:
-    * MacroTree
     * Modelling
     * Morphtarget
     * Targets
+
+    (MacroTree and the macro math live in core/macrocalc.py, which imports
+    no GUI packages; they are re-exported here for backward compatibility.)
 """
 
 from gui.common import WorkerThread
 from gui.slider import ScaleComboItem
 from core.targetcat import TargetCategories
 from core.importfiles import TargetASCII
+from core import macrocalc
+from core.macrocalc import MacroTree
 
 import os
 import sys
 import json
 import numpy as np
-
-class MacroTree:
-    def __init__(self):
-        self.names = [ None, None, None ]
-        self.values = [ 0.0, 0.0, 0.0 ]
-
-    def insert(self, name, value):
-        for i in range(0, 3):
-            if self.names[i] is None:
-                self.names[i] = name
-                self.values[i] = value
-                return
-
-    def __str__(self):
-        return (str(self.names) + " " + str(self.values))
-
 
 class Modelling(ScaleComboItem):
     def __init__(self, glob, name, icon):
@@ -237,105 +225,19 @@ class Modelling(ScaleComboItem):
         one need to figure out how much each component will be used. Therefore one need to consider the components like a tree
         for the leaf the value itself is added, otherwise we do an recursion
         """
-        if len(weights) > 0:
-            for i in range(0,3):
-                if  weights[0].names[i] is not None:
-                    self.generateAllMacroWeights(targetlist, macroname + "-" +  weights[0].names[i], factor * weights[0].values[i], weights[1:])
-        else:
-            if factor > 0.01:
-                targetlist.append ({"name": macroname[1:], "factor": factor})
+        # GUI-free implementation lives in core/macrocalc.py; this wrapper
+        # keeps the slider callback path unchanged.
+        return macrocalc.generateAllMacroWeights(targetlist, macroname, factor, weights)
 
     def macroCalculation(self, m_influence):
-        macros = self.glob.targetMacros
-        macrodef = macros["macrodef"]
-        components = macros["components"]
-        targetlist = []
-        for l in m_influence:
-            #print ("   " + macrodef[l]["name"])
-            comps = macrodef[l]["comp"]
-            weightarray = []
-            for elem in comps:
-                if elem in components:
-                    pattern = components[elem]["pattern"]
-                    values  = components[elem]["values"]
-                    # print ("\t\tPattern:" +  str(pattern) + " " + str(values))
-
-                    if "steps" not in components[elem]:
-
-                        # extra for sum of sliders (human phenotype)
-                        #
-                        sum = components[elem]["sum"]
-                        m = MacroTree()
-                        for i,v in enumerate(values):
-                            p = pattern +  sum[i]
-                            if p not in self.glob.targetRepo:
-                                continue
-                            current = self.glob.targetRepo[p]
-                            b = current.barycentric[i]["value"]
-                            if b > 0.001:
-                                # print ("\t\tCurrent value " + v + " " + str(b))
-                                m.insert(v, b)
-                        weightarray.append(m)
-                    else:
-                        steps = components[elem]["steps"]
-                        if pattern not in self.glob.targetRepo:
-                            continue
-                        current = self.glob.targetRepo[pattern].value / 100
-                        # print ("\t\tCurrent " + str(current) + " Divisions: " + str(len(steps)))
-
-                        for i in range(0,len(steps)-1):
-                            if current > steps[i+1]:
-                                continue
-                            else:
-                                c = (current - steps[i]) / (steps[i+1] - steps[i])
-                                m = MacroTree()
-                                if c < 0.999:
-                                    m.insert(values[i], 1-c)
-                                if c > 0.001:
-                                    m.insert(values[i+1], c)
-                                weightarray.append(m)
-                                break
-
-            self.generateAllMacroWeights(targetlist, "", 1.0, weightarray)
-
-        # The last step is the optimization: Some weightfiles are not existing.
-        # So they would be a factor of 0. Sometimes targets are identical.
-        # All targets are in memory and there are no duplicates. The calculated
-        # target name will be mapped to the targets (using the value "t")
-        # So it either add them the new targetname to a list or add the second factor if allready exists.
-
-        sortedtargets = {}
-        l = macros["targetlink"]
-
-        for elem in targetlist:
-            name = elem["name"]
-            if name is not None:
-                if name in l and l[name] is not None:
-                    if l[name] in sortedtargets:
-                        sortedtargets[l[name]] += elem["factor"]
-                        #print(" Add: " + name)
-                    else:
-                        sortedtargets[l[name]] = elem["factor"]
-                        #print(" New: " + name)
-                else:
-                    pass
-
-        # add them to screen first
-        #
-        for elem in sortedtargets:
-            if elem in self.glob.macroRepo:
-                # print ("  + " + str(round(sortedtargets[elem],2)) + " " + elem)
-                self.obj.baseMesh.addTargetToMacroBuffer(sortedtargets[elem], self.glob.macroRepo[elem])
-        self.obj.baseMesh.addMacroBuffer()
+        # GUI-free implementation lives in core/macrocalc.py; this wrapper
+        # keeps the slider callback path unchanged.
+        return macrocalc.macroCalculation(self.glob, self.obj, m_influence)
 
     def macroCalculationLoad(self):
-        m = self.glob.targetMacros['macrodef']
-        #
-        # create all macros
-        #
-        m_influence = list(range(0,len(m)))
-        self.obj.baseMesh.prepareMacroBuffer()
-        self.macroCalculation(m_influence)
+        # GUI-free implementation lives in core/macrocalc.py; this wrapper
+        # keeps the slider callback path unchanged.
+        return macrocalc.macroCalculationLoad(self.glob, self.obj)
 
     def changeMacroTarget(self, bckproc, args):
         """
@@ -436,6 +338,17 @@ class Modelling(ScaleComboItem):
 
     #def __del__(self):
     #    print (" -- __del__ Modelling: " + self.name)
+
+
+def applyAllMacros(glob):
+    """
+    recalculate every macro target (used by baseClass.applyAllTargets).
+
+    Backward-compatible wrapper around core/macrocalc.py; prefer importing
+    from core.macrocalc directly so headless paths avoid the GUI imports
+    at the top of this module.
+    """
+    return macrocalc.applyAllMacros(glob)
 
 
 class Morphtarget:
@@ -678,6 +591,34 @@ class Targets:
         for name, t in targetjson.items():
             self.createTarget(name, t)
 
+    def refreshBinaryCache(self, index, destfile):
+        """
+        reload a freshly written compressed-targets file into the in-memory
+        cache so later loads see the same set without a restart.
+        Keeps the old cache when the reload fails (background task must not
+        break the running session); clears the slot when the file is gone.
+        """
+        old = self.target_env[index]["targets"]
+        if not os.path.exists(destfile):
+            if old is not None:
+                try:
+                    old.close()
+                except Exception:
+                    pass
+                self.target_env[index]["targets"] = None
+            return
+        try:
+            if old is not None:
+                try:
+                    old.close()
+                except Exception:
+                    pass
+            self.target_env[index]["targets"] = np.load(destfile)
+            self.env.logLine(8, "Refreshed binary targets cache: " + destfile)
+        except Exception as err:
+            self.env.logLine(1, "Cannot refresh binary targets cache " + destfile + ": " + str(err))
+            self.target_env[index]["targets"] = old
+
     def saveBinaryTargets(self, bckproc, *args):
         """
         save targets as compressed binary (running as background command)
@@ -685,10 +626,6 @@ class Targets:
         :parm bck_proc: unused pointer to background process
         :param args: [0][0] 1 = system, 2 = user (3 is both)
         """
-        # need to load all targets again
-        #
-        # TODO; check files ... refresh targets
-    
         sys_user = args[0][0]
         ta = TargetASCII()
         if sys_user & 1:
@@ -696,17 +633,20 @@ class Targets:
             destfile = self.env.stdSysPath("target", "compressedtargets.npz")
             self.env.logLine (8, "Compress system targets in " + sourcefolder + " to "+  destfile)
             ta.compressAllTargets(sourcefolder, destfile, remove=False)
+            self.refreshBinaryCache(0, destfile)
 
         if sys_user & 2:
             sourcefolder = self.env.stdUserPath("target")
             destfile = self.env.stdUserPath("target", "compressedtargets.npz")
             self.env.logLine (8, "Compress user targets in " + sourcefolder + " to "+  destfile)
             ta.compressAllTargets(sourcefolder, destfile, remove=True)
+            self.refreshBinaryCache(1, destfile)
             if self.target_sysindex == 2:
                 sourcefolder = self.env.stdUserPath("contarget")
                 destfile = self.env.stdUserPath("contarget", "compressedtargets.npz")
                 self.env.logLine (8, "Compress user constant targets in " + sourcefolder + " to "+  destfile)
                 ta.compressAllTargets(sourcefolder, destfile, remove=False)
+                self.refreshBinaryCache(2, destfile)
 
     def setSkinDiffuseColor(self):
         for target in self.modelling_targets:

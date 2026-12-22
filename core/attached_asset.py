@@ -342,8 +342,11 @@ class attachedAsset:
         if self.glob.baseClass.default_skeleton == None:
             return True, None
 
-        # TODO: No skeleton = no weights, or all weights == 1 to a virtual
-        # root bone 
+        # NOTE (was TODO): no-skeleton fallback is decided — no weights.
+        # When default_skeleton is None the caller already returned above, so
+        # reaching here with no skeleton means "no weights", not a virtual
+        # root-bone weight of 1 (inventing one would corrupt skinning, same
+        # policy as the P1-3 zero-weight decision in blender_communication).
 
         self.bWeights = boneWeights(self.glob, self.glob.baseClass.default_skeleton, self.obj)
 

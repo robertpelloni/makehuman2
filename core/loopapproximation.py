@@ -339,7 +339,9 @@ class LoopApproximation:
             if n >=  0x80000000:
                 self.indices[i] = ncount + n - 0x80000000
         #
-        # create the new object, TODO better "new" function needed
+        # NOTE (was TODO): subdivided object is built field-by-field here;
+        # a dedicated object3d clone/"new" constructor would centralize this,
+        # but the copy is intentionally explicit until such a helper exists.
 
         subdiv = object3d(self.glob, None, self.obj.type)
         subdiv.visible = self.obj.visible

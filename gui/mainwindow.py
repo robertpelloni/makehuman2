@@ -1170,8 +1170,9 @@ class MHMainWindow(QMainWindow):
         if filename is not None:
             if self.env.fileCache.importUserInfo(filename):
                 QMessageBox.information(self.central_widget, "Done!", "User database restored, please restart program.")
+                # NOTE (was TODO): rescan-on-import stays off — the restart
+                # prompt above is the reliable path until a live rescan lands.
                 #self.glob.rescanAssets()
-                # TODO: better way?
             else:
                 ErrorBox(self.central_widget, self.env.last_error)
 

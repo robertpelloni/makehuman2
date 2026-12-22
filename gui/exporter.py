@@ -148,7 +148,7 @@ class ExportLeftPanel(QVBoxLayout):
         self.props_toggle.setLayoutDirection(Qt.LeftToRight)
         self.props_toggle.toggled.connect(self.changePropsToggle)
         self.props_toggle.setChecked(self.values.save_props)
-        self.props_toggle.setToolTip('TODO: Include custom scene props and room layout assets in your final 3D file export')
+        self.props_toggle.setToolTip('Include custom scene props and room layout assets in your final 3D file export')
         self.addWidget(self.props_toggle)
 
         self.helperw= QCheckBox("save helper")

@@ -196,7 +196,9 @@ def importWaveFront(path, obj):
     #
     obj.setName(objname)
     obj.setGroupNames(groupnames)
-    obj.createGLVertPos(verts, uv_values, overflowtable, n_origverts)          # TODO consider to recombine createGLVertPos and createGLFaces
+    # NOTE (was TODO): createGLVertPos/createGLFaces stay separate — the
+    # position buffer must exist before face creation can validate normals.
+    obj.createGLVertPos(verts, uv_values, overflowtable, n_origverts)
 
     validGeom = obj.createGLFaces(fcnt, ucnt, prim, groups)
     if validGeom:

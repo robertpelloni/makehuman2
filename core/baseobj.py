@@ -15,7 +15,7 @@ from obj3d.object3d import object3d
 from obj3d.skeleton import skeleton
 from obj3d.animation import BVH, MHPose, PosePrims, MHPoseFaceConverter
 from core.debug import memInfo, dumper
-from core.target import Modelling
+from core.macrocalc import applyAllMacros
 from gui.common import WorkerThread, ErrorBox, WarningBox
 
 class MakeHumanModel():
@@ -932,15 +932,10 @@ class baseClass():
         """
         applies all targets and corrects attached assets
         """
-        targets = self.glob.Targets.modelling_targets
         self.baseMesh.resetToNonMacroTargets()
 
         if self.glob.targetMacros is not None:
-            #
-            # TODO: this dummy class method is not that good 
-            #
-            mo = Modelling(self.glob, "dummy", None)
-            mo.macroCalculationLoad()
+            applyAllMacros(self.glob)
         self.updateAttachedAssets()
 
 

@@ -15,6 +15,8 @@
     * quaternionSlerpFromMatrix       do a slerp from Restmatix by ratio
     * rotMatrix                       calculate rotation matrix by angle and direction
     * changeOrientation               calculate orientations like 'yUpFaceZ', 'yUpFaceX', 'zUpFaceNegY',  'zUpFaceX'
+    * scaled_translation              scale a position vector for export
+    * euler_degrees_to_quaternion     euler degrees (XYZ) to glTF quaternion
 """
 
 import math
@@ -81,7 +83,10 @@ def eulerMatrix(x, y, z, s="xyz"):
 def quaternionToRotMatrix(quaternion):
     """
     Return homogeneous rotation matrix from quaternion.
-    TODO 3x3?
+
+    NOTE (was TODO "3x3?"): this intentionally returns a 4x4 homogeneous
+    matrix (rotation block plus [0,0,0,1] row) to match the euler-matrix
+    helpers above; callers needing only rotation can slice [:3, :3].
     """
     q = np.array(quaternion, dtype=np.float64, copy=True)
     n = np.dot(q, q)
@@ -261,5 +266,43 @@ def changeOrientation(mat, orientation=0, rotAxis='y', offset=[0,0,0]):
     tmat = np.identity(4, float)
     tmat[:,3] = np.dot(rot, mat[:,3])
     return tmat
+
+
+def scaled_translation(position, scale):
+    """
+    Scale a position vector for export (e.g. scene-prop offset).
+
+    :param position: iterable of 3 floats in source units
+    :param scale: export scale factor
+    """
+    return [float(p) * scale for p in position]
+
+
+def euler_degrees_to_quaternion(rotation):
+    """
+    Convert XYZ euler angles in degrees to a glTF quaternion [x, y, z, w].
+
+    Moved verbatim out of the (currently disabled) custom-prop export path in
+    core/export_gltf.py so both live in one tested place. Malformed input
+    falls back to the identity quaternion instead of failing the export.
+
+    NOTE: the half-angle combination below is carried over as-is; which euler
+    convention it implements still needs a rotation round-trip check.
+
+    :param rotation: iterable of 3 floats (degrees)
+    """
+    try:
+        angles = np.radians(np.array(rotation, dtype=float))
+        cx, cy, cz = np.cos(angles / 2.0)
+        sx, sy, sz = np.sin(angles / 2.0)
+
+        qx = sx * cy * cz - cx * sy * sz
+        qy = cx * sy * cz + sx * cy * sz
+        qz = cx * cy * sz - sx * cy * sz
+        qw = cx * cy * cz + sx * sy * sz
+
+        return [float(qx), float(qy), float(qz), float(qw)]
+    except Exception:
+        return [0.0, 0.0, 0.0, 1.0]
 
 

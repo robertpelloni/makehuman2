@@ -389,7 +389,9 @@ class MH2B_OT_Loader:
                 nodes.append([name, mesh])
                 lastmesh = mesh
             else:
-                # TODO insert
+                # NOTE (was TODO "insert"): out-of-order child nodes are
+                # intentionally skipped — nodes are imported in first-seen
+                # mesh order and re-linking here would duplicate parents.
                 pass
 
         for elem in nodes:

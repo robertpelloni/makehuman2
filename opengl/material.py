@@ -133,7 +133,8 @@ class Material:
 
     def loadMatFile(self, path):
         """
-        mhmat file loader, TODO; cleanup in the end
+        mhmat file loader. Unknown keys are skipped, malformed values are
+        logged and skipped so one bad line cannot abort the whole material.
         """
         self.filename = path
         self.mhmatdir = os.path.dirname(path)
@@ -145,90 +146,144 @@ class Material:
             self.env.last_error = str(error)
             return False
 
-        for line in f:
-            words = line.split()
-            if len(words) == 0:
-                continue
-            key = words[0]
-            if key in ["#", "//"]:
-                continue
+        with f:
+            for line in f:
+                words = line.split()
+                if len(words) == 0:
+                    continue
+                key = words[0]
+                if key in ["#", "//"]:
+                    continue
 
-            # * if commands make no sense, they will be skipped ... 
-            # * check textures and set an absolut path
+                # * if commands make no sense, they will be skipped ...
+                # * check textures and set an absolut path
 
-            if key in ["diffuseTexture", "normalmapTexture", "aomapTexture", "metallicRoughnessTexture", "emissiveTexture"]:
-                abspath = self.isExistent(words[1])
-                if abspath is not None:
-                    setattr (self, key, abspath)
+                if key in ["diffuseTexture", "normalmapTexture", "aomapTexture", "metallicRoughnessTexture", "emissiveTexture"]:
+                    if len(words) < 2:
+                        self.env.logLine(8, "Skipping texture key without filename: " + key)
+                        continue
+                    abspath = self.isExistent(words[1])
+                    if abspath is not None:
+                        setattr (self, key, abspath)
 
-            elif key in ["name", "description"]:
-                setattr (self, key, " ".join(words[1:]))
-            elif key == "tag":
-                self.tags.append( " ".join(words[1:]).lower() )
+                elif key in ["name", "description"]:
+                    setattr (self, key, " ".join(words[1:]))
+                elif key == "tag":
+                    self.tags.append( " ".join(words[1:]).lower() )
 
-            # shader is shadertype, old path is replaced by last term. default is phong
-            #
-            elif key == "shader":
-                arg = words[1]
-                if "/" in arg:
-                    arg = arg.split("/")[-1]
-                self.shader = arg
+                # shader is shadertype, old path is replaced by last term. default is phong
+                #
+                elif key == "shader":
+                    if len(words) < 2:
+                        self.env.logLine(8, "Skipping shader key without value")
+                        continue
+                    arg = words[1]
+                    if "/" in arg:
+                        arg = arg.split("/")[-1]
+                    self.shader = arg
 
-            # simple bools:
-            #
-            elif key in [ "transparent", "alphaToCoverage", "backfaceCull" ]:
-                setattr (self, key, words[1].lower() in ["yes", "enabled", "true"])
+                # simple bools:
+                #
+                elif key in [ "transparent", "alphaToCoverage", "backfaceCull" ]:
+                    if len(words) < 2:
+                        self.env.logLine(8, "Skipping bool key without value: " + key)
+                        continue
+                    setattr (self, key, words[1].lower() in ["yes", "enabled", "true"])
 
-            elif key in [ "colorationMethod" ]:
-                try:
-                    val = int(words[1])
-                except:
-                    val = 0
-                if val > 2:
-                    val = 0
-                setattr (self, key, val)
+                elif key in [ "colorationMethod" ]:
+                    if len(words) < 2:
+                        self.env.logLine(8, "Skipping colorationMethod without value")
+                        continue
+                    try:
+                        val = int(words[1])
+                    except ValueError:
+                        val = 0
+                    if val > 2:
+                        val = 0
+                    setattr (self, key, val)
 
-            # colors
-            #
-            elif key in ["ambientColor", "diffuseColor", "emissiveColor", "specularColor", "colorationColor", "glassColor" ]:
-                setattr (self, key, [float(w) for w in words[1:4]])
+                # colors
+                #
+                elif key in ["ambientColor", "diffuseColor", "emissiveColor", "specularColor", "colorationColor", "glassColor" ]:
+                    try:
+                        setattr (self, key, [float(w) for w in words[1:4]])
+                    except ValueError:
+                        self.env.logLine(8, "Skipping malformed color: " + key)
+                        continue
+                    if len(getattr(self, key)) != 3:
+                        self.env.logLine(8, "Skipping malformed color: " + key)
+                        continue
 
-            # intensities (all kind of floats)
-            #
-            elif key in ["normalmapIntensity", "roughnessFactor", "metallicFactor", "emissiveFactor", "transmission", "glassRoughness" ]:
-                setattr (self, key, max(0.0, min(1.0, float(words[1]))))
-                if key == "roughnessFactor":
-                    self.mr_found = True
+                # intensities (all kind of floats)
+                #
+                elif key in ["normalmapIntensity", "roughnessFactor", "metallicFactor", "emissiveFactor", "transmission", "glassRoughness" ]:
+                    if len(words) < 2:
+                        self.env.logLine(8, "Skipping intensity without value: " + key)
+                        continue
+                    try:
+                        setattr (self, key, max(0.0, min(1.0, float(words[1]))))
+                    except ValueError:
+                        self.env.logLine(8, "Skipping malformed intensity: " + key)
+                        continue
+                    if key == "roughnessFactor":
+                        self.mr_found = True
 
-            # ior with different boundaries
-            #
-            elif key == "ior":
-                self.ior = max(1.0, min(2.5, float(words[1])))
+                # ior with different boundaries
+                #
+                elif key == "ior":
+                    if len(words) < 2:
+                        self.env.logLine(8, "Skipping ior without value")
+                        continue
+                    try:
+                        self.ior = max(1.0, min(2.5, float(words[1])))
+                    except ValueError:
+                        self.env.logLine(8, "Skipping malformed ior")
+                        continue
 
 
-            # aomap is used different to intensify light
-            #
-            elif key == "aomapIntensity":
-                setattr (self, key, max(0.0, min(2.0, float(words[1]))))
+                # aomap is used different to intensify light
+                #
+                elif key == "aomapIntensity":
+                    if len(words) < 2:
+                        self.env.logLine(8, "Skipping aomapIntensity without value")
+                        continue
+                    try:
+                        setattr (self, key, max(0.0, min(2.0, float(words[1]))))
+                    except ValueError:
+                        self.env.logLine(8, "Skipping malformed aomapIntensity")
+                        continue
 
-            # shaderparam will be prefixed by sp_, search for litsphere
-            #
-            elif key == "shaderParam":
-                if words[1] == "litsphereTexture":
-                    path = self.env.existDataFile("shaders", "litspheres", os.path.basename(words[2]))
-                    if path is not None:
-                        setattr (self, "sp_litsphereTexture", path)
+                # shaderparam will be prefixed by sp_, search for litsphere
+                #
+                elif key == "shaderParam":
+                    if len(words) < 2:
+                        self.env.logLine(8, "Skipping shaderParam without name")
+                        continue
+                    if words[1] == "litsphereTexture":
+                        if len(words) < 3:
+                            self.env.logLine(8, "Skipping litsphereTexture without filename")
+                            continue
+                        path = self.env.existDataFile("shaders", "litspheres", os.path.basename(words[2]))
+                        if path is not None:
+                            setattr (self, "sp_litsphereTexture", path)
+                        else:
+                            self.env.logLine(1, "missing litsphereTexture: " + words[2] + " (phong shading will be used)")
+                    elif words[1] == "AdditiveShading":
+                        if len(words) < 3:
+                            self.env.logLine(8, "Skipping AdditiveShading without value")
+                            continue
+                        try:
+                            setattr (self, "sp_" + words[1], float(words[2]))
+                        except ValueError:
+                            self.env.logLine(8, "Skipping malformed AdditiveShading")
+                            continue
                     else:
-                        self.env.logLine(1, "missing litsphereTexture: " + words[2] + " (phong shading will be used)")
-                elif words[1] == "AdditiveShading":
-                    setattr (self, "sp_" + words[1], float(words[2]))
-                else:
-                    setattr (self, "sp_" + words[1], words[2])
+                        setattr (self, "sp_" + words[1], words[2] if len(words) > 2 else "")
 
-            # shaderconfig no longer supported, done by testing availability of filenames
-            #
-            elif key == "shaderConfig":
-                pass
+                # shaderconfig no longer supported, done by testing availability of filenames
+                #
+                elif key == "shaderConfig":
+                    pass
 
         if self.mr_found is False:
             self.roughnessFactor = 1.0 - sum(self.specularColor) / 3

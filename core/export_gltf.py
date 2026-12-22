@@ -16,6 +16,7 @@ import os
 import json
 import struct
 import numpy as np
+from core.math import euler_degrees_to_quaternion, scaled_translation
 from obj3d.skeleton import skeleton as newSkeleton
 
 class gltfExport:
@@ -447,7 +448,12 @@ class gltfExport:
 
         # 3. Add a Transparency Logic
         #
-        doublesided = getattr(material, "backfaceCull", True)
+        # NOTE: glTF doubleSided is the negation of backfaceCull — the GL
+        # renderer enables GL_CULL_FACE when backfaceCull is true
+        # (opengl/buffers.py), i.e. single-sided, while glTF
+        # doubleSided=true disables culling. Default False preserves the
+        # previous fallback for materials lacking the attribute.
+        doublesided = not getattr(material, "backfaceCull", False)
         if hasattr(material, "diffuseTexture"):
             if getattr(material, "transparent", False):
                 if assettype == "eyelashes" or assettype == "hair":
@@ -545,7 +551,8 @@ class gltfExport:
             "mode": self.TRIANGLES
         }
 
-        # Handle Morph Targets (TODO: for later use)
+        # Morph targets are live: hidden-vertex deltas are filtered to the
+        # exported index space and named via extras.targetNames (e.g. UE5).
         #
         if morph_data:
             primitive["targets"] = []
@@ -630,15 +637,11 @@ class gltfExport:
         nFrames = bvh.frameCount
         offset = 0.0
         if self.onground:
-            #
-            # TODO: offset for animation is not yet correct when scale is not 1
-            #
-            #print (self.lowestPos)
-            #print (self.animYoffset)
-            if self.scale == 1.0:
-                offset = self.animYoffset
-                # smaller 1 
-                # offset = (self.animYoffset + self.lowestPos) * self.scale
+            # animYoffset = rootLowestDistance + lowestPos, both in unscaled
+            # units, while root-bone translations below are scaled before the
+            # offset is subtracted -- so the offset must be scaled too.
+            # (scale == 1.0 path is unchanged: x1 is identity.)
+            offset = self.animYoffset * self.scale
 
         common_input = self.addAnimInputAccessor(nFrames, bvh.frameTime)
 
@@ -822,24 +825,12 @@ class gltfExport:
                     "mesh": mesh_idx
                 }
 
-                # TODO: position. rotation etc. should be calculated in routines in a math module!!
+                # NOTE: prop transforms use the shared helpers in core/math.py.
 
                 if hasattr(prop, 'position'):
-                    prop_node["translation"] = [float(p) * self.scale for p in prop.position]
+                    prop_node["translation"] = scaled_translation(prop.position, self.scale)
                 if hasattr(prop, 'rotation'):
-                    try:
-                        angles = np.radians(np.array(prop.rotation, dtype=float))
-                        cx, cy, cz = np.cos(angles / 2.0)
-                        sx, sy, sz = np.sin(angles / 2.0)
-
-                        qx = sx * cy * cz - cx * sy * sz
-                        qy = cx * sy * cz + sx * cy * sz
-                        qz = cx * cy * sz - sx * cy * sz
-                        qw = cx * cy * cz + sx * sy * sz
-
-                        prop_node["rotation"] = [float(qx), float(qy), float(qz), float(qw)]
-                    except Exception as rot_err:
-                        prop_node["rotation"] = [0.0, 0.0, 0.0, 1.0]
+                    prop_node["rotation"] = euler_degrees_to_quaternion(prop.rotation)
                 if hasattr(prop, 'scale'):
                     prop_node["scale"] = [float(s) for s in prop.scale]
 
@@ -887,7 +878,10 @@ class gltfExport:
         if self.addNodes(baseclass) is False:
             return False
 
-        #TODO do we need an _ExtendedEncoder for JSON?
+        # NOTE (was TODO): no _ExtendedEncoder is defined or imported in this
+        # tree and json.dumps here already uses plain-Python types with
+        # allow_nan=False, so keep the default encoder unless a serialization
+        # repro lands.
 
         version = struct.pack('<I', self.GLTF_VERSION)
         length = 12         # header length (always fix 12 bytes)

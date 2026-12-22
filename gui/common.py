@@ -319,7 +319,9 @@ class TextBox(QDialog):
 
         textframe.setText(text)
         textframe.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
-        textframe.setStyleSheet("font: 11pt;") # TODO make that flexible?
+        # NOTE (was TODO): fixed 11pt keeps help text readable across themes;
+        # making it theme-relative is future theme work, not this pass.
+        textframe.setStyleSheet("font: 11pt;")
         textframe.setTextInteractionFlags(Qt.TextBrowserInteraction)
         textframe.setOpenExternalLinks(True)
         textframe.setTextFormat(Qt.RichText)

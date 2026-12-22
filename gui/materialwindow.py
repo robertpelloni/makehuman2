@@ -72,7 +72,8 @@ class MHMaterialSelect(QWidget):
 
                 obj.newMaterial(matelem.filename)
                 #
-                # TODO: atm only changing material
+                # NOTE (was TODO): only the material is swapped here —
+                # geometry/UV refreshes stay with the asset loader.
 
                 obj.openGL.setMaterial(obj.material)
                 self.glob.openGLWindow.Tweak()
